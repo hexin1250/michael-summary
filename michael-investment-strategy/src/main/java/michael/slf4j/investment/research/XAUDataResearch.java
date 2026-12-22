@@ -173,10 +173,10 @@ public class XAUDataResearch {
 		StringBuffer startSb = new StringBuffer();
 		startSb.append("你是一个专业的期货投资顾问,擅长技术分析和解释市场趋势.\n");
 //		startSb.append("我是激进投资者,我每次交易必满仓,每次平仓也一定是全平.\n");
-//		startSb.append("交易说明:我是进行10倍杠杆交易,标的价格浮动10%会强平.所以你在生成策略的时候,务必要严谨,我会严格按照你的交易策略进行交易!");
+		startSb.append("交易说明:我是进行20倍杠杆交易,标的价格浮动5%会强平");
 //		startSb.append("我今日的目标是赚25%,也就是单笔浮动超过2.5%即可实现.实现后交易策略转为防守,宁可少赚也不能亏.\n");
 //		startSb.append("浮盈超过0.12%才能保证单笔不亏(考虑到手续费).所以在设置止损价时,一定要确保浮盈超过0.12%\n");
-		startSb.append("每日在这些小时进行deepseek预测:8,13,20");
+		startSb.append("交易说明:我是中长线交易者,关注于日线级别走势交易");
 		startSb.append("用中文回答");
 		messages.add(SystemMessage.from(startSb.toString()));
 		try {
@@ -193,22 +193,6 @@ public class XAUDataResearch {
 				String initReply = initAiReply.content().text();
 				messages.add(AiMessage.from(initReply));
 				writeFile(fileNamePrefix + "0-answer.txt", initReply);
-				
-				StringBuffer questionSb = new StringBuffer();
-				String myTail = """
-稍后,我会提供1H的所有指标数据以及1M的OHLCV数据.请到时候基于更新的数据数据,重新评估日内走势.如果你准备好了,请回复'确认'
-注意:稍后需要对后续实时判断后续可能的形态
-						""";
-				questionSb.append(myTail);
-				messages.add(UserMessage.from(questionSb.toString()));
-				
-				log.info("Start deepseek for " + fileNamePrefix + "1-answer.txt");
-				Response<AiMessage> contextAiReply = chatModel.generate(messages);
-				String contextReply = contextAiReply.content().text();
-				messages.add(AiMessage.from(contextReply));
-				
-				writeFile(fileNamePrefix + "1-question.txt", questionSb.toString());
-				writeFile(fileNamePrefix + "1-answer.txt", contextReply);
 				
 				JSONObject jsonObj = new JSONObject();
 				jsonObj.put("receiver", "Michael小鑫");
@@ -335,6 +319,7 @@ public class XAUDataResearch {
 				messageService.send(TopicConstants.NOTIFICATION_TOPIC, jsonObj.toString());
 				writeFile(questionFileName, question);
 				writeFile(answerFileName, reply);
+				log.info("Done to get research[" + variety + "]");
 			} catch (Exception e) {
 				e.printStackTrace();
 			}
@@ -355,8 +340,9 @@ public class XAUDataResearch {
 
 		List<StringBuffer> formatList = new ArrayList<StringBuffer>();
 
-		List<Timeseries> realTime1HList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
+		List<Timeseries> realTime1HList = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, latestTradeDate,
 				FreqEnum._1H.getValue());
+		Collections.sort(realTime1HList, new Timeseries());
 		Timeseries last1HTs = realTime1HList.get(realTime1HList.size() - 1);
 		LocalDateTime tradeTs = TradeUtil.getLocalDateTime(last1HTs.getTradeTs());
 		LocalDateTime ldt = LocalDateTime.now();
@@ -371,7 +357,7 @@ public class XAUDataResearch {
 		generateHeader(formatList, mainSecurity, current, last1HTs);
 		
 		StringBuffer sb = new StringBuffer();
-		sb.append("下面表格包括了不同周期指标的数据:");
+		sb.append("下面表格包括了不同周期指标的数据(月、周、日、小时、15分钟):");
 		sb.append("\n");
 		sb.append("|");
 		sb.append(HEADER_MAP.values().stream().collect(Collectors.joining("|")));
@@ -383,8 +369,9 @@ public class XAUDataResearch {
 			Queue<StringBuffer> queue1H = summarizeDataByFreq(FreqEnum._1H, realTime1HList, 61);
 			queue1H.stream().forEach(currentSb -> formatList.add(currentSb));
 			
-			List<Timeseries> realTimeList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, tTradeDate,
+			List<Timeseries> realTimeList = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, tTradeDate,
 					FreqEnum._1D.getValue());
+			Collections.sort(realTimeList, new Timeseries());
 			if(ldt.getDayOfWeek().getValue() <= 5) {
 				realTimeList.remove(realTimeList.size() - 1);
 			}
@@ -402,32 +389,60 @@ public class XAUDataResearch {
 			/**
 			 * 1W frequence data
 			 */
-			List<Timeseries> realTimeList1W = DataLoaderUtil.generate1WTsListBy1D(realTimeList1D);
-			Queue<StringBuffer> queue1W = summarizeDataByFreq(FreqEnum._1W, realTimeList1W, 60);
-			queue1D.stream().forEach(currentSb -> formatList.add(currentSb));
+			List<Timeseries> realTimeList1W = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, tTradeDate,
+					FreqEnum._W.getValue());
+			Collections.sort(realTimeList1W, new Timeseries());
+			Queue<StringBuffer> queue1W = summarizeDataByFreq(FreqEnum._W, realTimeList1W, 40);
 			queue1W.stream().forEach(currentSb -> formatList.add(currentSb));
 			
 			/**
-			 * 15M frequence data
+			 * 1M frequence data
 			 */
-			List<Timeseries> realTime15MList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
-					FreqEnum._15MI.getValue());
-			Queue<StringBuffer> queue15M = summarizeDataByFreq(FreqEnum._15MI, realTime15MList, 96);
-			queue15M.stream().forEach(currentSb -> formatList.add(currentSb));
+			List<Timeseries> realTimeList1M = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, tTradeDate,
+					FreqEnum._1M.getValue());
+			Collections.sort(realTimeList1M, new Timeseries());
+			Queue<StringBuffer> queue1M = summarizeDataByFreq(FreqEnum._1M, realTimeList1M, 60);
+			queue1M.stream().forEach(currentSb -> formatList.add(currentSb));
+			
+			List<Timeseries> realTime1MList = timeseriesRepository.getAllDataDuringTS(mainSecurity, latestTradeDate,
+					FreqEnum._1MI.getValue(), new Timestamp(ts.getTime() - 3600L * 24L * 1000L), ts);
+			StringBuffer _1Msb = new StringBuffer();
+			_1Msb.append("\n");
+			_1Msb.append("下面为1分钟K线OHLC和Volume数据表格");
+			_1Msb.append("\n");
+			_1Msb.append("Time|Open|High|Low|Close|Volume\n");
+			for (Timeseries _1mTs : realTime1MList) {
+				LocalDateTime _1mTradeTs = TradeUtil.getLocalDateTime(_1mTs.getTradeTs());
+				_1Msb.append(_1mTradeTs.format(DateTimeFormatter.ISO_DATE_TIME));
+				_1Msb.append("|");
+				_1Msb.append(_1mTs.getOpen().doubleValue());
+				_1Msb.append("|");
+				_1Msb.append(_1mTs.getHigh().doubleValue());
+				_1Msb.append("|");
+				_1Msb.append(_1mTs.getLow().doubleValue());
+				_1Msb.append("|");
+				_1Msb.append(_1mTs.getClose().doubleValue());
+				_1Msb.append("|");
+				_1Msb.append(_1mTs.getVolume().doubleValue());
+				_1Msb.append("\n");
+			}
+			_1Msb.append("\n");
+			formatList.add(_1Msb);
 			
 			generateKeyPoints(formatList, realTimeList1D);
 			generateTrail(variety.name(), latestTradeDate, formatList, mainSecurity, current, realTime1HList.get(realTime1HList.size() - 1));
-			StringBuffer positionSb = new StringBuffer();
-			positionSb.append("第六步:");
-			StringBuffer strategySb = getPosition(variety, last1HTs);
-			positionSb.append(strategySb);
-			formatList.add(positionSb);
+//			StringBuffer positionSb = new StringBuffer();
+//			positionSb.append("第六步:");
+//			StringBuffer strategySb = getPosition(variety, last1HTs);
+//			positionSb.append(strategySb);
+//			formatList.add(positionSb);
 		} else {
 			/**
 			 * 15M frequence data
 			 */
-			List<Timeseries> realTime15MList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
+			List<Timeseries> realTime15MList = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, latestTradeDate,
 					FreqEnum._15MI.getValue());
+			Collections.sort(realTime15MList, new Timeseries());
 			Queue<StringBuffer> queue15M = summarizeDataByFreq(FreqEnum._15MI, realTime15MList, lastCheckPoint, latestCheckPoint, startHour);
 			queue15M.stream().forEach(currentSb -> formatList.add(currentSb));
 
@@ -467,12 +482,12 @@ public class XAUDataResearch {
 			
 			StringBuffer latestSb = new StringBuffer();
 			latestSb.append("""
-根据最新的数据更新分析,着重关注最近3小时的走势分析(请做详细说明)
+根据最新的数据,包括1分钟K线的OHLC以及VOLUME数据,首先总结走势是否符合上一轮预测,然后接着上一次的数据进行更新分析,并着重关注接下来5小时的走势分析(请做详细说明)
 					""");
 			formatList.add(latestSb);
 			
-			StringBuffer strategySb = getPosition(variety, last1HTs);
-			formatList.add(strategySb);
+//			StringBuffer strategySb = getPosition(variety, last1HTs);
+//			formatList.add(strategySb);
 		}
 		
 		try {
@@ -588,7 +603,6 @@ public class XAUDataResearch {
 		sb.append("现在时间是").append(current.format(DateTimeFormatter.ISO_DATE_TIME)).append(",");
 		sb.append("收盘点位").append(lastTs.getClose());
 		sb.append("\n");
-		sb.append("输出严格不少于10000个字符!!!\n");
 		sb.append("分析");
 		sb.append(mainSecurity);
 		sb.append("下一个交易日的日内走势预演,和对应的概率,和关键价位预判\n");
@@ -603,7 +617,7 @@ public class XAUDataResearch {
 		sb.append("\n");
 		sb.append("分析");
 		sb.append(mainSecurity);
-		sb.append("下一个交易日的日内走势预演,和对应的概率,和关键价位预判(请做详细说明)\n");
+		sb.append("周内走势,和对应的概率,和关键价位预判(请做详细说明)\n");
 		
 		String command = """
 第一步,请首先确认的所有数据表格和指标清单:
@@ -613,21 +627,22 @@ public class XAUDataResearch {
  - 震荡/动量指标:MFI(14);RSI
  - 趋势振荡指标:MACD
  - 波动指标:ATR
-第二步,请确认所有数据清单都将会被用作分析
-第三步
+第二步
 最后一条周线数据可能是动态周线.如果不在交易时间,最后一条周线k线一定不是动态k线,否则一定是动态k线.其他所有k线均为静态k线
 而且如果是日线或周线,请忽略时分秒信息
 动态k线仅作其他技术指标分析参考,勿将成交量放入分析中
 在分析时一定要注意这一点,请在分析开始前回复'确认可能的动态k线'以确认知晓
-第四步:逐项分析
+第三步:逐项分析
 请按以下结构分析(每一项技术指标都必须使用),每一项都必须明确引用上一步列出的具体指标名称和最新数值:
 1.每一个周期的所有历是K线都要被以用,不能只做概括
 2.分别对每个周期的所有历是K线进行分析,关于1H周期成交量的分析请参考下面的表格
 3.日线级别顶底分析:基于日线(1D周期)的开盘价/最高价/最低价/收盘价,结合所有形态指标,判断是否存在双顶/双底/头肩等形态,并描述价格相对位置
 4.多空争夺点位:确定关键压力和支撑位
-5.日内走势预演:综合以上信息,分析当前剩余交易日内的波动,并给出以下形态列别中可能出现的形态及其对应的走势,触发条件和概率,并重点分析后续的技术目标位和形态变化(请做详细说明).
+5.日内走势预演(从形态列表中寻找)
+6.周内走势预演(从形态列表中寻找)
+7.中长线走势预演(从形态列表中寻找)
 
-形态中的哪些可能性最大(需考虑是否需要融合下跌中继和上涨中继)
+形态列表(需考虑是否需要融合下跌中继和上涨中继)
 单边上涨
 单边下跌
 稳步推升
@@ -655,9 +670,6 @@ N型走势
 心电图
 阶梯式拉升
 阶梯式跳水
-
-第五步:交叉验证
-在最终结论前,请声明:我已就[合约代码]的数据,完成了对所有提供指标(第一步中列出的全部项目)的分析,没有遗漏
 				""";
 		sb.append(command);
 		sb.append("\n");

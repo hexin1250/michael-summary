@@ -8,7 +8,8 @@ public enum Variety {
 	XAUUSD{{rate = 0.0025D; dayRate = 0.0025D; unit = 1D; marginRate = 1D; cal = 1;}},
 	XAGUSD{{rate = 0.0025D; dayRate = 0.0025D; unit = 1D; marginRate = 1D; cal = 1;}},
 	BTCUSDT{{rate = 0.0025D; dayRate = 0.0025D; unit = 1D; marginRate = 1D; cal = 1;}},
-	ETHUSDT{{rate = 0.0025D; dayRate = 0.0025D; unit = 1D; marginRate = 1D; cal = 1;}};
+	ETHUSDT{{rate = 0.0025D; dayRate = 0.0025D; unit = 1D; marginRate = 1D; cal = 1;}},
+	XAUUSDT{{rate = 0.0025D; dayRate = 0.0025D; unit = 1D; marginRate = 1D; cal = 1;}};
 	
 	public double rate;
 	public double dayRate;

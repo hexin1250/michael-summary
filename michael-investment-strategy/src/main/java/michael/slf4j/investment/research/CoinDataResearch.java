@@ -171,8 +171,6 @@ public class CoinDataResearch {
 		String fileNamePrefix = getFilenamePrefix(variety, variety.name());
 		StringBuffer startSb = new StringBuffer();
 		startSb.append("你是一个专业的期货投资顾问,擅长技术分析和解释市场趋势.\n");
-		startSb.append("我是激进投资者,我可以接受慢慢加仓,但是平仓的操作一定是全平.\n");
-		startSb.append("交易说明:我是进行50倍杠杆交易,标的价格浮动1.7%如果是亏损方向就会强平导致资金归0.每一次开仓平仓的交易手续费差不多是标的价格浮动0.12%.所以你在生成策略的时候,务必要严谨,我会严格按照你的交易策略进行交易!");
 		startSb.append("用中文回答");
 		messages.add(SystemMessage.from(startSb.toString()));
 		try {
@@ -190,24 +188,9 @@ public class CoinDataResearch {
 				messages.add(AiMessage.from(initReply));
 				writeFile(fileNamePrefix + "0-answer.txt", initReply);
 				
-				StringBuffer questionSb = new StringBuffer();
-				String myTail = """
-稍后,我会提供5M/15M/1H的所有指标数据以及1M的OHLCV数据.请到时候基于更新的数据数据,重新评估日内走势.如果你准备好了,请回复'确认'
-注意:稍后需要对后续实时判断后续可能的形态
-						""";
-				questionSb.append(myTail);
-				messages.add(UserMessage.from(questionSb.toString()));
-				
-				log.info("Start deepseek for " + fileNamePrefix + "1-answer.txt");
-				Response<AiMessage> contextAiReply = chatModel.generate(messages);
-				String contextReply = contextAiReply.content().text();
-				messages.add(AiMessage.from(contextReply));
-				
-				writeFile(fileNamePrefix + "1-question.txt", questionSb.toString());
-				writeFile(fileNamePrefix + "1-answer.txt", contextReply);
-				
 				JSONObject jsonObj = new JSONObject();
-				jsonObj.put("receiver", "! ( L｜P )");
+//				jsonObj.put("receiver", "! ( L｜P )");
+				jsonObj.put("receiver", "Michael小鑫");
 				jsonObj.put("variety", variety.name());
 				messageService.send(TopicConstants.NOTIFICATION_TOPIC, jsonObj.toString());
 
@@ -277,9 +260,8 @@ public class CoinDataResearch {
 		
 		LocalDateTime lastCheckPoint = readLocalDateTime(flagFileName);
 		LocalDateTime tmp = LocalDateTime.now();
-		int currentMinute = tmp.getMinute() - (tmp.getMinute() % 30);
-		LocalDateTime latestCheckPoint = LocalDateTime.of(tmp.toLocalDate(), LocalTime.of(tmp.getHour(), currentMinute));
-		if(lastCheckPoint != null && lastCheckPoint.toLocalDate().equals(latestCheckPoint.toLocalDate()) && lastCheckPoint.getHour() == latestCheckPoint.getHour() && lastCheckPoint.getMinute() == latestCheckPoint.getMinute()) {
+		LocalDateTime latestCheckPoint = LocalDateTime.of(tmp.toLocalDate(), LocalTime.of(tmp.getHour(), 0));
+		if(lastCheckPoint != null && lastCheckPoint.toLocalDate().equals(latestCheckPoint.toLocalDate()) && lastCheckPoint.getHour() == latestCheckPoint.getHour()) {
 			return;
 		} else if(lastCheckPoint != null && latestCheckPoint.isBefore(lastCheckPoint)) {
 			return;
@@ -347,8 +329,9 @@ public class CoinDataResearch {
 
 		List<StringBuffer> formatList = new ArrayList<StringBuffer>();
 
-		List<Timeseries> realTime1HList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
+		List<Timeseries> realTime1HList = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, latestTradeDate,
 				FreqEnum._1H.getValue());
+		Collections.sort(realTime1HList, new Timeseries());
 		Timeseries last1HTs = realTime1HList.get(realTime1HList.size() - 1);
 		LocalDateTime tradeTs = TradeUtil.getLocalDateTime(last1HTs.getTradeTs());
 		LocalDateTime ldt = LocalDateTime.now();
@@ -357,8 +340,9 @@ public class CoinDataResearch {
 		}
 		
 		LocalDateTime lastCheckPoint = readLocalDateTime(flagFileName);
-		List<Timeseries> realTime1MinuteList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
-				FreqEnum._1MI.getValue());
+		List<Timeseries> realTime1MinuteList = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, latestTradeDate,
+				FreqEnum._15MI.getValue());
+		Collections.sort(realTime1MinuteList, new Timeseries());
 		Timeseries latestHTs = realTime1MinuteList.get(realTime1MinuteList.size() - 1);
 		LocalDateTime tmp = LocalDateTime.now();
 		int currentMinute = tmp.getMinute() - (tmp.getMinute() % 30);
@@ -379,8 +363,9 @@ public class CoinDataResearch {
 			Queue<StringBuffer> queue1H = summarizeDataByFreq(FreqEnum._1H, realTime1HList, 61);
 			queue1H.stream().forEach(currentSb -> formatList.add(currentSb));
 			
-			List<Timeseries> realTimeList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, tTradeDate,
+			List<Timeseries> realTimeList = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, tTradeDate,
 					FreqEnum._1D.getValue());
+			Collections.sort(realTimeList, new Timeseries());
 			if(ldt.getDayOfWeek().getValue() <= 5) {
 				realTimeList.remove(realTimeList.size() - 1);
 			}
@@ -398,43 +383,29 @@ public class CoinDataResearch {
 			/**
 			 * 1W frequence data
 			 */
-			List<Timeseries> realTimeList1W = DataLoaderUtil.generate1WTsListBy1D(realTimeList1D);
+			List<Timeseries> realTimeList1W = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, tTradeDate,
+					FreqEnum._1W.getValue());
+			Collections.sort(realTimeList1W, new Timeseries());
 			Queue<StringBuffer> queue1W = summarizeDataByFreq(FreqEnum._1W, realTimeList1W, 60);
-			queue1D.stream().forEach(currentSb -> formatList.add(currentSb));
 			queue1W.stream().forEach(currentSb -> formatList.add(currentSb));
-			
-			/**
-			 * 5M frequence data
-			 */
-			List<Timeseries> realTime5MList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
-					FreqEnum._5MI.getValue());
-			Queue<StringBuffer> queue5M = summarizeDataByFreq(FreqEnum._5MI, realTime5MList, 60);
-			queue5M.stream().forEach(currentSb -> formatList.add(currentSb));
 
 			/**
 			 * 15M frequence data
 			 */
-			List<Timeseries> realTime15MList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
+			List<Timeseries> realTime15MList = timeseriesRepository.getAllDataByPeriodFilterEmptyDesc(mainSecurity, latestTradeDate,
 					FreqEnum._15MI.getValue());
+			Collections.sort(realTime15MList, new Timeseries());
 			Queue<StringBuffer> queue15M = summarizeDataByFreq(FreqEnum._15MI, realTime15MList, 96);
 			queue15M.stream().forEach(currentSb -> formatList.add(currentSb));
 			
 			generateKeyPoints(formatList, realTimeList1D);
 			generateTrail(variety.name(), latestTradeDate, formatList, mainSecurity, current, realTime1HList.get(realTime1HList.size() - 1));
-			StringBuffer positionSb = new StringBuffer();
-			positionSb.append("第四步:");
-			StringBuffer strategySb = getPosition(variety, latestHTs);
-			positionSb.append(strategySb);
-			formatList.add(positionSb);
+//			StringBuffer positionSb = new StringBuffer();
+//			positionSb.append("第四步:");
+//			StringBuffer strategySb = getPosition(variety, latestHTs);
+//			positionSb.append(strategySb);
+//			formatList.add(positionSb);
 		} else {
-			/**
-			 * 5M frequence data
-			 */
-			List<Timeseries> realTime5MList = timeseriesRepository.getAllDataByPeriodFilterEmpty(mainSecurity, latestTradeDate,
-					FreqEnum._5MI.getValue());
-			Queue<StringBuffer> queue5M = summarizeDataByFreq(FreqEnum._5MI, realTime5MList, lastCheckPoint, latestCheckPoint, startHour);
-			queue5M.stream().forEach(currentSb -> formatList.add(currentSb));
-
 			/**
 			 * 15M frequence data
 			 */
@@ -447,39 +418,7 @@ public class CoinDataResearch {
 			 * 1H frequence data
 			 */
 			Queue<StringBuffer> queue1H = summarizeDataByFreq(FreqEnum._1H, realTime1HList, lastCheckPoint.minusMinutes(30L), latestCheckPoint, startHour);
-			
 			queue1H.stream().forEach(currentSb -> formatList.add(currentSb));
-			
-			/**
-			 * 5M frequence data
-			 */
-			Instant lastInstant = lastCheckPoint.atZone(ZoneId.systemDefault()).toInstant();
-			Timestamp lastTimestamp = Timestamp.from(lastInstant);
-			
-			Instant latestInstant = latestCheckPoint.atZone(ZoneId.systemDefault()).toInstant();
-			Timestamp latestTimestamp = Timestamp.from(latestInstant);
-			
-			List<Timeseries> realTime1MList = timeseriesRepository.getAllDataDuringTS(mainSecurity, latestTradeDate,
-					FreqEnum._1MI.getValue(), lastTimestamp, latestTimestamp);
-			StringBuffer _1Msb = new StringBuffer();
-			_1Msb.append("\n");
-			_1Msb.append("Time|Open|High|Low|Close|Volume\n");
-			for (Timeseries _1mTs : realTime1MList) {
-				LocalDateTime _1mTradeTs = TradeUtil.getLocalDateTime(_1mTs.getTradeTs());
-				_1Msb.append(_1mTradeTs.format(DateTimeFormatter.ISO_DATE_TIME));
-				_1Msb.append("|");
-				_1Msb.append(_1mTs.getOpen().doubleValue());
-				_1Msb.append("|");
-				_1Msb.append(_1mTs.getHigh().doubleValue());
-				_1Msb.append("|");
-				_1Msb.append(_1mTs.getLow().doubleValue());
-				_1Msb.append("|");
-				_1Msb.append(_1mTs.getClose().doubleValue());
-				_1Msb.append("|");
-				_1Msb.append(_1mTs.getVolume().doubleValue());
-				_1Msb.append("\n");
-			}
-			formatList.add(_1Msb);
 			
 			StringBuffer latestSb = new StringBuffer();
 			latestSb.append("""
@@ -605,40 +544,41 @@ public class CoinDataResearch {
 		sb.append("现在时间是").append(current.format(DateTimeFormatter.ISO_DATE_TIME)).append(",");
 		sb.append("收盘点位").append(closePrice);
 		sb.append("\n");
-		sb.append("输出严格不少于5000个字符!!!\n");
 		sb.append("分析");
 		sb.append(mainSecurity);
-		sb.append("下一个交易日的日内走势预演,和对应的概率,和关键价位预判\n");
 		formatList.add(sb);
 	}
-
+	
 	private void generateTrail(String varietyStr, String tDate, List<StringBuffer> formatList, String mainSecurity, LocalDateTime current,
 			Timeseries lastTs) {
 		StringBuffer sb = new StringBuffer();
-		int closePrice = lastTs.getClose().intValue();
 		sb.append("现在是北京时间").append(current.format(DateTimeFormatter.ISO_DATE_TIME)).append(",");
-		sb.append("收盘点位").append(closePrice);
+		sb.append("收盘点位").append(lastTs.getClose());
 		sb.append("\n");
 		sb.append("分析");
 		sb.append(mainSecurity);
-		sb.append("下一个交易日的日内走势预演,和对应的概率,和关键价位预判(请做详细说明)\n");
+		sb.append("周内走势,和对应的概率,和关键价位预判(请做详细说明)\n");
 		
 		String command = """
 第一步,请首先确认的所有数据表格和指标清单:
 1. 周期指标表:必须包括时间/周期/开盘价/最高价/最低价/收盘价/VOLUME,以及以下所有技术指标:
- - 趋势指标:MA5,MA8,MA13,MA21,MA34,MA55,MA89
+ - 趋势指标:MA5,MA21,MA55
  - 通道指标:BOLL LOWER, BOLL MID, BOLL UPPER
- - 震荡/动量指标:BIAS;WR;CCI(14);MFI(14);RSI
+ - 震荡/动量指标:MFI(14);RSI
  - 趋势振荡指标:MACD
- - 随机指标:KDJ
  - 波动指标:ATR
-第二步,请确认所有数据清单都将会被用作分析
-第三步:逐项分析
+如果是日线或周线,请忽略时分秒信息
+第二步:逐项分析
 请按以下结构分析(每一项技术指标都必须使用),每一项都必须明确引用上一步列出的具体指标名称和最新数值:
 1.每一个周期的所有历是K线都要被以用,不能只做概括
-2.日内走势预演:只分析接下来3小时内的波动,给出3小时内以下形态列别中可能出现的形态及其对应的走势,触发条件和概率,并重点分析后续的技术目标位和形态变化(请做详细说明).
+2.分别对每个周期的所有历是K线进行分析,关于1H周期成交量的分析请参考下面的表格
+3.日线级别顶底分析:基于日线(1D周期)的开盘价/最高价/最低价/收盘价,结合所有形态指标,判断是否存在双顶/双底/头肩等形态,并描述价格相对位置
+4.多空争夺点位:确定关键压力和支撑位
+5.日内走势预演(从形态列表中寻找)
+6.周内走势预演(从形态列表中寻找)
+7.中长线走势预演(从形态列表中寻找)
 
-形态中的哪些可能性最大(需考虑是否需要融合下跌中继和上涨中继)
+形态列表(需考虑是否需要融合下跌中继和上涨中继)
 单边上涨
 单边下跌
 稳步推升
@@ -674,8 +614,6 @@ N型走势
 		sb.append("\n");
 		sb.append("格式说明:不能出现table格式");
 		sb.append("\n");
-		sb.append("交易时间说明:北京时间周一6AM到周六5:00AM");
-		sb.append("\n");
 		formatList.add(sb);
 	}
 
@@ -693,9 +631,6 @@ N型走势
 		for (int i = 0; i < size; i++) {
 			Timeseries ts = realTimeTsList.get(i);
 			if(ts.getVolume().intValue() == 0) {
-				continue;
-			}
-			if(FreqEnum.getFreq(ts.getFreq()) == FreqEnum._1D && "2026-04-03".equals(ts.getTradeDate())) {
 				continue;
 			}
 			opens.add(ts.getOpen().doubleValue());
@@ -751,26 +686,6 @@ N型走势
 			}
 			dataMap.put("EMA", emaV);
 
-			Map<String, List<Double>> bias = IndicatorUtils.calculateBIAS(closes);
-			for (Entry<String, List<Double>> entry : bias.entrySet()) {
-				String v = "NA";
-				if (!entry.getValue().isEmpty()) {
-					double value = entry.getValue().get(entry.getValue().size() - 1);
-					v = nf.format(value);
-				}
-				dataMap.put(entry.getKey(), v);
-			}
-
-			Map<String, List<Double>> wr = IndicatorUtils.calculateWR(highs, lows, closes);
-			for (Entry<String, List<Double>> entry : wr.entrySet()) {
-				String v = "NA";
-				if (!entry.getValue().isEmpty()) {
-					double value = entry.getValue().get(entry.getValue().size() - 1);
-					v = nf.format(value * -1);
-				}
-				dataMap.put(entry.getKey(), v);
-			}
-
 			Map<String, List<Double>> atr = IndicatorUtils.calculateATR(highs, lows, closes, 15);
 			for (Entry<String, List<Double>> entry : atr.entrySet()) {
 				String v = "NA";
@@ -780,12 +695,6 @@ N型走势
 				}
 				dataMap.put(entry.getKey(), v);
 			}
-			List<Double> cci = IndicatorUtils.calculateCCI(highs, lows, closes, 14);
-			String cciV = "NA";
-			if (!cci.isEmpty()) {
-				cciV = nf.format(cci.get(cci.size() - 1));
-			}
-			dataMap.put("CCI", cciV);
 
 			double mfi14 = IndicatorUtils.calculateMFI(highs, lows, closes, volumes, 14);
 			dataMap.put("MFI", nf.format(mfi14));
@@ -802,11 +711,6 @@ N型走势
 			dataMap.put("MACD DIFF", difV);
 			dataMap.put("MACD DEA", deaV);
 			dataMap.put("MACD MACD", macdV);
-
-			KDJResult kdj = TechnicalIndicator.calculateKDJ(highs, lows, closes);
-			dataMap.put("K", nf.format(kdj.k));
-			dataMap.put("D", nf.format(kdj.d));
-			dataMap.put("J", nf.format(kdj.j));
 
 			String rsiV6 = "NA";
 			String rsiV12 = "NA";

@@ -30,6 +30,8 @@ public class NotificationListener implements MessageListener {
 	@Autowired
 	private FullPageToClipboard pageClip;
 	
+	private String name = null;
+	
 	@Override
 	@JmsListener(destination = "${notification.activemq.topic}")
 	public void onMessage(Message message) {
@@ -53,13 +55,16 @@ public class NotificationListener implements MessageListener {
 			String friend = json.getString("receiver");
 			variety = json.getString("variety");
 			sb.append(variety);
-			robot.ChooseFriends(friend);
+			if(name == null || !name.equalsIgnoreCase(friend)) {
+				name = friend;
+				robot.ChooseFriends(friend);
+			}
 			pageClip.generateImage(sb.toString());
 			robot.sendWeChatImage();
 		} catch (Exception e) {
-			log.error("Error", e);
-			robot.ChooseFriends("Michael小鑫");
-			robot.sendWechatMessage(notification);
+//			log.error("Error", e);
+//			robot.ChooseFriends("Michael小鑫");
+//			robot.sendWechatMessage(notification);
 		}
 	}
 	

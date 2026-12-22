@@ -37,10 +37,12 @@ import michael.slf4j.investment.model.Timeseries;
 import michael.slf4j.investment.model.TopDeal;
 import michael.slf4j.investment.model.Variety;
 import michael.slf4j.investment.parse.IParser;
+import michael.slf4j.investment.parse.impl.XAUUSDHistoricalParser;
 import michael.slf4j.investment.repo.TimeseriesRepository;
 import michael.slf4j.investment.repo.TopDealRepository;
 import michael.slf4j.investment.source.impl.AliHistoricalDataSourceV2;
 import michael.slf4j.investment.source.impl.AliSourceV2;
+import michael.slf4j.investment.source.impl.BinanceFapiSource;
 import michael.slf4j.investment.source.impl.BinanceSource;
 import michael.slf4j.investment.taskmanager.TaskManager;
 import michael.slf4j.investment.util.DataLoaderUtil;
@@ -74,13 +76,21 @@ public class DataLoaderClient {
 	@Qualifier(value="aliHistoricalSourceV2")
 	private AliHistoricalDataSourceV2 aliHistoricalSourceV2;
 	
-	@Autowired
-	@Qualifier(value="binanceSource")
-	private BinanceSource binanceSource;
+//	@Autowired
+//	@Qualifier(value="binanceSource")
+//	private BinanceSource binanceSource;
+	
+//	@Autowired
+//	@Qualifier(value="binanceFapiSource")
+//	private BinanceFapiSource binanceFapiSource;
 	
 	@Autowired
 	@Qualifier(value="aliHistoricalParser")
 	private IParser aliHistoricalParser;
+	
+	@Autowired
+	@Qualifier(value="xauusdHistoricalParser")
+	private XAUUSDHistoricalParser xauusdHistoricalParser;
 	
 	@Autowired
 	@Qualifier(value="binanceParser")
@@ -243,11 +253,11 @@ public class DataLoaderClient {
 //		set.add("XAGUSD");
 		for (String securityStr : set) {
 			Security security = new Security(securityStr, Variety.of(securityStr));
-			FreqEnum[] freqs = new FreqEnum[] { FreqEnum._1H, FreqEnum._1D, FreqEnum._15MI, FreqEnum._1MI };
+			FreqEnum[] freqs = new FreqEnum[] { FreqEnum._1M, FreqEnum._W, FreqEnum._1H, FreqEnum._1D, FreqEnum._15MI, FreqEnum._1MI };
 //			FreqEnum[] freqs = new FreqEnum[] { FreqEnum._1MI };
 			for (FreqEnum freq : freqs) {
 				String content = aliHistoricalSourceV2.getContent(securityStr, freq, "1", "100");
-				List<Timeseries> series = aliHistoricalParser.parseAll(security, content, freq);
+				List<Timeseries> series = xauusdHistoricalParser.parseAll(security, content, freq);
 				for (Timeseries ts : series) {
 					ts.setOpenInterest(new BigDecimal(0));
 				}
@@ -272,23 +282,71 @@ public class DataLoaderClient {
 		}
 	}
 	
-	public void updateCoin() throws IOException, JMSException {
+	public void updateMetal(int pageSize) throws IOException, JMSException {
 		Set<String> set = new HashSet<>();
-		set.add("ETHUSDT");
+		set.add("XAUUSD");
+//		set.add("XAGUSD");
 		for (String securityStr : set) {
 			Security security = new Security(securityStr, Variety.of(securityStr));
-			FreqEnum[] freqs = new FreqEnum[] { FreqEnum._1H, FreqEnum._15MI, FreqEnum._5MI, FreqEnum._1MI, FreqEnum._1D };
-			for (FreqEnum freq : freqs) {
-				String content = binanceSource.getContent(securityStr, freq);
-				List<Timeseries> series = binanceParser.parseAll(security, content, freq);
-				for (Timeseries ts : series) {
-					ts.setOpenInterest(new BigDecimal(0));
+			FreqEnum[] freqs = new FreqEnum[] { FreqEnum._1M, FreqEnum._W, FreqEnum._1H, FreqEnum._1D, FreqEnum._15MI, FreqEnum._1MI };
+			for (int i = 1; i <= 2; i++) {
+				for (FreqEnum freq : freqs) {
+					String content = aliHistoricalSourceV2.getContent(securityStr, freq, i + "", pageSize + "");
+					try {
+						List<Timeseries> series = aliHistoricalParser.parseAll(security, content, freq);
+						for (Timeseries ts : series) {
+							ts.setOpenInterest(new BigDecimal(0));
+						}
+						futureLoader.loadSecurity(security, freq, series, pageSize);
+						sendMessage(freq, series);
+					}catch(Exception e) {
+						log.error("error for freq[" + freq.getValue() + "]", e);
+					}
 				}
-				futureLoader.loadSecurity(security, freq, series);
-				sendMessage(freq, series);
 			}
 		}
 	}
+	
+//	public void updateCoin() throws IOException, JMSException {
+//		Set<String> set = new HashSet<>();
+//		set.add("ETHUSDT");
+//		for (String securityStr : set) {
+//			Security security = new Security(securityStr, Variety.of(securityStr));
+//			FreqEnum[] freqs = new FreqEnum[] { FreqEnum._1H, FreqEnum._15MI, FreqEnum._1D, FreqEnum._1W };
+//			for (FreqEnum freq : freqs) {
+//				String content = binanceSource.getContent(securityStr, freq);
+//				List<Timeseries> series = binanceParser.parseAll(security, content, freq);
+//				for (Timeseries ts : series) {
+//					ts.setOpenInterest(new BigDecimal(0));
+//				}
+//				futureLoader.loadSecurity(security, freq, series);
+//				sendMessage(freq, series);
+//			}
+//		}
+//	}
+	
+//	public void updateXAUUSDT() throws IOException, JMSException {
+//		Set<String> set = new HashSet<>();
+//		set.add("XAUUSDT");
+//		String securityStr = "XAUUSDT";
+//		Security security = new Security(securityStr, Variety.of(securityStr));
+//		FreqEnum freq = FreqEnum._1H;
+//		Long endTime = null;
+//		while(true) {
+//			String content = binanceFapiSource.getContent(securityStr, freq, endTime);
+//			List<Timeseries> series = binanceParser.parseAll(security, content, freq);
+//			if(series.isEmpty()) {
+//				break;
+//			}
+//			for (Timeseries ts : series) {
+//				ts.setOpenInterest(new BigDecimal(0));
+//			}
+//			futureLoader.loadSecurity(security, freq, series);
+//			sendMessage(freq, series);
+//			
+//			endTime = series.get(0).getTradeTs().getTime();
+//		}
+//	}
 	
 	public void fillBack1D() {
 		for (String variety : Constants.VARIETY_LIST) {

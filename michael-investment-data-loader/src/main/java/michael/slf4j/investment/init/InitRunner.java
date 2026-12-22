@@ -41,8 +41,9 @@ public class InitRunner implements CommandLineRunner {
 //    	dataLoaderClient.updateHistory1MbyEOD();
     	
 //		dataLoaderClient.fillBack1D();
-    	dataLoaderClient.updateMetal();
-    	dataLoaderClient.updateCoin();
+    	dataLoaderClient.updateMetal(500);
+//    	dataLoaderClient.updateCoin();
+//    	dataLoaderClient.updateXAUUSDT();
 		
 		HolidayUtil.$.loadHolidays();
 //		log.info("Start loading data...");

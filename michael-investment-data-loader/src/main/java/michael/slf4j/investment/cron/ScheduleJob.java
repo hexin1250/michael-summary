@@ -121,13 +121,13 @@ public class ScheduleJob {
 		}
 	}
 	
-	@Scheduled(cron = "${coin-data}")
-	public void updateCoinData() {
-		try {
-			dataLoaderClient.updateCoin();
-		} catch (Exception e) {
-			log.error("Error when updating ETHUSDT data", e);
-		}
-	}
+//	@Scheduled(cron = "${coin-data}")
+//	public void updateCoinData() {
+//		try {
+//			dataLoaderClient.updateCoin();
+//		} catch (Exception e) {
+//			log.error("Error when updating ETHUSDT data", e);
+//		}
+//	}
 	
 }

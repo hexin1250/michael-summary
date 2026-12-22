@@ -115,7 +115,7 @@ public class StrategyInitializedJob {
 	}
 	
 	@Scheduled(cron = "${xauusd-research}")
-	@Scheduled(cron = "${xauusd-research2}")
+	@Scheduled(cron = "${xauusd-research-monday}")
 	@Scheduled(cron = "${xauusd-research-weekend}")
 	public void summarizeXAUUSD() throws FileNotFoundException, IOException {
 		xauDataResearch.summarize();

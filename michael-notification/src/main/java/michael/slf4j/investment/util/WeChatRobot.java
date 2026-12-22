@@ -31,13 +31,14 @@ public class WeChatRobot {
 	}
 
 	public void OpenWeChat() {
+		bot.delay(1000);
 		bot.keyPress(KeyEvent.VK_CONTROL);
 		bot.keyPress(KeyEvent.VK_ALT);
 		bot.keyPress(KeyEvent.VK_W);
 		bot.keyRelease(KeyEvent.VK_CONTROL);
 		bot.keyRelease(KeyEvent.VK_ALT);
 		bot.keyRelease(KeyEvent.VK_W);
-		bot.delay(100);
+		bot.delay(500);
 	}
 
 	public void ChooseFriends(String name) {
@@ -57,7 +58,7 @@ public class WeChatRobot {
 		bot.delay(500);
 		bot.keyPress(KeyEvent.VK_ENTER);
 		bot.keyRelease(KeyEvent.VK_ENTER);
-		bot.delay(200);
+		bot.delay(500);
 		OpenWeChat();
 	}
 
@@ -87,7 +88,7 @@ public class WeChatRobot {
     }
 
     private void pasteAndSendImage() {
-        bot.delay(300);                   // 等剪贴板更新
+        bot.delay(500);                   // 等剪贴板更新
 
         // Ctrl+V 粘贴
         bot.keyPress(KeyEvent.VK_CONTROL);
@@ -108,7 +109,7 @@ public class WeChatRobot {
         bot.keyRelease(KeyEvent.VK_CONTROL);
         bot.keyRelease(KeyEvent.VK_ALT);
         bot.keyRelease(KeyEvent.VK_W);
-        bot.delay(200);
+        bot.delay(500);
     }
 
 }

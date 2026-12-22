@@ -324,7 +324,7 @@ public class StrategyController {
 		} else {
 			files = fileArray;
 		}
-		File file = Arrays.stream(files).filter(a -> a.getName().contains("answer.txt")).filter(a -> !a.getName().contains("-1-")).max((a, b) -> {
+		File file = Arrays.stream(files).filter(a -> a.getName().contains("answer.txt")).max((a, b) -> {
 			String[] partsA = a.getName().split("[-]");
 			String[] partsB = b.getName().split("[-]");
 			int numberA = Integer.valueOf(partsA[1]);
@@ -471,6 +471,8 @@ public class StrategyController {
 			model.addAttribute("content", htmlContent);
 
 			return "markdown-page";
+		} finally {
+			log.info("chat completes");
 		}
 	}
 

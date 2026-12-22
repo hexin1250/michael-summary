@@ -67,6 +67,9 @@ public interface TimeseriesRepository extends CrudRepository<Timeseries, Integer
 	@Query(value = "select * from timeseries where security = :security and trade_date <= :tradeDate and freq = :freq and volume > 0 order by trade_ts asc", nativeQuery = true)
 	List<Timeseries> getAllDataByPeriodFilterEmpty(@Param("security") String security, @Param("tradeDate") String tradeDate, @Param("freq") String freq);
 	
+	@Query(value = "select * from timeseries where security = :security and trade_date <= :tradeDate and freq = :freq and volume > 0 order by trade_ts desc limit 1000", nativeQuery = true)
+	List<Timeseries> getAllDataByPeriodFilterEmptyDesc(@Param("security") String security, @Param("tradeDate") String tradeDate, @Param("freq") String freq);
+	
 	@Query(value = "select * from timeseries where security = :security and trade_date <= :tradeDate and freq = :freq and volume > 0 and trade_ts > :start and trade_ts <= :end order by trade_ts asc", nativeQuery = true)
 	List<Timeseries> getAllDataDuringTS(@Param("security") String security, @Param("tradeDate") String tradeDate, @Param("freq") String freq, @Param("start") Timestamp startTs, @Param("end") Timestamp endTs);
 	
